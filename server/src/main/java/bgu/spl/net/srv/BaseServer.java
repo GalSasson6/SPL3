@@ -31,18 +31,24 @@ public abstract class BaseServer<T> implements Server<T> {
         try (ServerSocket serverSock = new ServerSocket(port)) {
 			System.out.println("Server started");
 
-            this.sock = serverSock; //just to be able to close
-
+            this.sock = serverSock;
+            ConnectionsImpl<T> connections= new ConnectionsImpl<>();
+            int idCounter= 0; 
             while (!Thread.currentThread().isInterrupted()) {
 
                 Socket clientSock = serverSock.accept();
+
+
 
                 BlockingConnectionHandler<T> handler = new BlockingConnectionHandler<>(
                         clientSock,
                         encdecFactory.get(),
                         protocolFactory.get());
-
+                
+                connections.connect(idCounter, handler);
                 execute(handler);
+                idCounter++;
+
             }
         } catch (IOException ex) {
         }

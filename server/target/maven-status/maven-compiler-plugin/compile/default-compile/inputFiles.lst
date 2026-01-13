@@ -1,5 +1,6 @@
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/newsfeed/NewsFeedClientMain.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/srv/ActorThreadPool.java
+/workspaces/SPL3/server/src/main/java/bgu/spl/net/srv/ConnectionsImpl.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/data/LoginStatus.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/echo/LineMessageEncoderDecoder.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/echo/EchoServer.java

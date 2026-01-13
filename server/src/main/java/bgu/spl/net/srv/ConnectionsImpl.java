@@ -3,8 +3,7 @@ package bgu.spl.net.srv;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-
-public interface Connections<T> {
+public class ConnectionsImpl<T> implements Connections<T> {
     private final ConcurrentHashMap<Integer, ConnectionHandler<T>> handlers = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ConcurrentLinkedQueue<Integer>> topics = new ConcurrentHashMap<>();
 
@@ -42,7 +41,7 @@ public interface Connections<T> {
                 }
             }
         }
-        topics.get(channel).add(connectionId)
+        topics.get(channel).add(connectionId);
     }
     public void unsubscribe(String channel, int connectionId) {
         ConcurrentLinkedQueue<Integer> subscribers = topics.get(channel);
@@ -51,4 +50,5 @@ public interface Connections<T> {
         }
         
      }
+    }
         

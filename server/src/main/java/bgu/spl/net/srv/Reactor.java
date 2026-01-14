@@ -11,6 +11,8 @@ import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Supplier;
+import bgu.spl.net.api.StompMessagingProtocol;
+import bgu.spl.net.srv.ConnectionsImpl;
 
 public class Reactor<T> implements Server<T> {
 
@@ -47,7 +49,7 @@ public class Reactor<T> implements Server<T> {
             serverSock.configureBlocking(false);
             serverSock.register(selector, SelectionKey.OP_ACCEPT);
 			System.out.println("Server started");
-
+            ConnectionsImpl<T> connections= new ConnectionsImpl<>();
             while (!Thread.currentThread().isInterrupted()) {
 
                 selector.select();

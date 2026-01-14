@@ -38,12 +38,12 @@ public abstract class BaseServer<T> implements Server<T> {
 
                 Socket clientSock = serverSock.accept();
 
-
-
+                MessagingProtocol<T> protocol = protocolFactory.get();
+                ((bgu.spl.net.api.StompMessagingProtocol<T>) protocol).start(idCounter, connections);                
                 BlockingConnectionHandler<T> handler = new BlockingConnectionHandler<>(
                         clientSock,
                         encdecFactory.get(),
-                        protocolFactory.get());
+                        protocol);
                 
                 connections.connect(idCounter, handler);
                 execute(handler);
@@ -51,6 +51,7 @@ public abstract class BaseServer<T> implements Server<T> {
 
             }
         } catch (IOException ex) {
+            ex.printStackTrace();
         }
 
         System.out.println("server closed!!!");

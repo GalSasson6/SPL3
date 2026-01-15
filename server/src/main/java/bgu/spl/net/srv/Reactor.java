@@ -2,6 +2,7 @@ package bgu.spl.net.srv;
 
 import bgu.spl.net.api.MessageEncoderDecoder;
 import bgu.spl.net.api.MessagingProtocol;
+import bgu.spl.net.api.StompMessagingProtocol; 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.channels.ClosedSelectorException;
@@ -11,8 +12,6 @@ import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Supplier;
-import bgu.spl.net.api.StompMessagingProtocol;
-import bgu.spl.net.srv.ConnectionsImpl;
 
 public class Reactor<T> implements Server<T> {
 
@@ -24,6 +23,10 @@ public class Reactor<T> implements Server<T> {
 
     private Thread selectorThread;
     private final ConcurrentLinkedQueue<Runnable> selectorTasks = new ConcurrentLinkedQueue<>();
+    
+    private final ConnectionsImpl<T> connections = new ConnectionsImpl<>();
+    
+    private int connectionIdCounter = 0; 
 
     public Reactor(
             int numThreads,
@@ -39,17 +42,18 @@ public class Reactor<T> implements Server<T> {
 
     @Override
     public void serve() {
-	selectorThread = Thread.currentThread();
+        selectorThread = Thread.currentThread();
         try (Selector selector = Selector.open();
                 ServerSocketChannel serverSock = ServerSocketChannel.open()) {
 
-            this.selector = selector; //just to be able to close
+            this.selector = selector; 
 
             serverSock.bind(new InetSocketAddress(port));
             serverSock.configureBlocking(false);
             serverSock.register(selector, SelectionKey.OP_ACCEPT);
-			System.out.println("Server started");
-            ConnectionsImpl<T> connections= new ConnectionsImpl<>();
+            System.out.println("Server started");
+
+
             while (!Thread.currentThread().isInterrupted()) {
 
                 selector.select();
@@ -66,14 +70,12 @@ public class Reactor<T> implements Server<T> {
                     }
                 }
 
-                selector.selectedKeys().clear(); //clear the selected keys set so that we can know about new events
-
+                selector.selectedKeys().clear(); 
             }
 
         } catch (ClosedSelectorException ex) {
             //do nothing - server was requested to be closed
         } catch (IOException ex) {
-            //this is an error
             ex.printStackTrace();
         }
 
@@ -93,15 +95,27 @@ public class Reactor<T> implements Server<T> {
         }
     }
 
-
     private void handleAccept(ServerSocketChannel serverChan, Selector selector) throws IOException {
         SocketChannel clientChan = serverChan.accept();
         clientChan.configureBlocking(false);
+        
+        int connectionId = connectionIdCounter++;
+        MessagingProtocol<T> protocol = protocolFactory.get();
+        if (protocol instanceof StompMessagingProtocol) {
+             ((StompMessagingProtocol<T>) protocol).start(connectionId, connections);
+        }
+
         final NonBlockingConnectionHandler<T> handler = new NonBlockingConnectionHandler<>(
                 readerFactory.get(),
-                protocolFactory.get(),
+                protocol,
                 clientChan,
-                this);
+                this,
+                connections,
+                connectionId
+        );
+        
+        connections.connect(connectionId, handler);
+
         clientChan.register(selector, SelectionKey.OP_READ, handler);
     }
 
@@ -116,7 +130,7 @@ public class Reactor<T> implements Server<T> {
             }
         }
 
-	    if (key.isValid() && key.isWritable()) {
+        if (key.isValid() && key.isWritable()) {
             handler.continueWrite();
         }
     }
@@ -131,5 +145,4 @@ public class Reactor<T> implements Server<T> {
     public void close() throws IOException {
         selector.close();
     }
-
 }

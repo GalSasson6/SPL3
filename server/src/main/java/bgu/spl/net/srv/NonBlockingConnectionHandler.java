@@ -20,18 +20,23 @@ public class NonBlockingConnectionHandler<T> implements ConnectionHandler<T> {
     private final Queue<ByteBuffer> writeQueue = new ConcurrentLinkedQueue<>();
     private final SocketChannel chan;
     private final Reactor reactor;
+    private final Connections<T> connections;
+    private final int connectionId;
 
-    public NonBlockingConnectionHandler(
+public NonBlockingConnectionHandler(
             MessageEncoderDecoder<T> reader,
             MessagingProtocol<T> protocol,
             SocketChannel chan,
-            Reactor reactor) {
-        this.chan = chan;
-        this.encdec = reader;
-        this.protocol = protocol;
-        this.reactor = reactor;
+            Reactor reactor,
+            Connections<T> connections,
+            int connectionId) {
+            this.chan = chan;
+            this.encdec = reader;
+            this.protocol = protocol;
+            this.reactor = reactor;
+            this.connections = connections;
+            this.connectionId = connectionId;
     }
-
     public Runnable continueRead() {
         ByteBuffer buf = leaseBuffer();
 
@@ -70,7 +75,9 @@ public class NonBlockingConnectionHandler<T> implements ConnectionHandler<T> {
 
     public void close() {
         try {
+            connections.disconnect(connectionId); // Removes user from Connections map
             chan.close();
+            
         } catch (IOException ex) {
             ex.printStackTrace();
         }

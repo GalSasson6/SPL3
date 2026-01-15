@@ -26,35 +26,40 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
 
     }
 
-    @Override
-    public void process(T message) {
-        StompFrame frame = StompFrame.parse((String) message);
-        String command = frame.getCommand();
-        if (command.equals("CONNECT")) {
-        String login = frame.getHeader("login");
-        String passcode = frame.getHeader("passcode");
-        Boolean status = performLogin(login,passcode);
-        }
+@Override
+public void process(T message) {
+    StompFrame frame = StompFrame.parse((String) message);
+    String command = frame.getCommand();
+    String login = frame.getHeader("login");
+    String passcode = frame.getHeader("passcode");
+
+    if (command.equals("CONNECT")) {
+        performLogin(login, passcode); 
+    }
+    else if (isLoggedIn) { 
         if (command.equals("DISCONNECT")) {
             String receiptId = frame.getHeader("receipt");
-            Database.getInstance().logout(connectionId);
-            String response = "RECEIPT\n" +
-                      "receipt-id:" + receiptId + "\n" +"\n" + "\u0000";
+            Database.getInstance().logout(connectionId );
+            String response = "RECEIPT\nreceipt-id:" + receiptId + "\n\n\u0000";
             connections.send(connectionId, (T) response);
             connections.disconnect(connectionId);
             terminate();
         }
-        if (command.equals("SUBSCRIBE")) {
+        else if (command.equals("SUBSCRIBE")) {
             handleSubscribe(frame);
         }
-        if (command.equals("UNSUBSCRIBE")) {
+        else if (command.equals("UNSUBSCRIBE")) {
             handleunsubscribe(frame);
-            }
-        if (command.equals("SEND")) {
+        }
+        else if (command.equals("SEND")) {
             handleSends(frame);
         }
-        }
-    
+    } 
+    else {
+        // Optional: Send an error if they try to do stuff without logging in
+        connections.send(connectionId, (T) createErrorFrame("Not logged in"));
+    }
+}    
 
 
 
@@ -151,6 +156,7 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
     private void handleSends(StompFrame frame) {
     String destination = frame.getHeader("destination");
     String body = frame.getBody();
+    String receiptId = frame.getHeader("receipt"); // 1. Check for receipt header
     if (destination == null) {
         connections.send(connectionId, (T) createErrorFrame("Missing destination"));
         return;
@@ -171,6 +177,14 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
                           "\u0000";
 
     connections.send(destination, (T) messageFrame);
+    if (receiptId != null) {
+        String response = "RECEIPT\n" +
+                          "receipt-id:" + receiptId + "\n" +
+                          "\n" +
+                          "\u0000";
+        connections.send(connectionId, (T) response); }
+    
+
 }
 
 private String getauthorid(String topic) {

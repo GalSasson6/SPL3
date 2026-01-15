@@ -21,29 +21,31 @@ public class StompFrame {
         }
         int i=1; 
 
-        while (i < lines.length && !lines[i].isEmpty()) {
-            String[] headerParts = lines[i].split(":");
+        while (i < lines.length && !lines[i].isEmpty()) { // will stop once theres a empty line 
+            String[] headerParts = lines[i].split(":",2); // so when writing ip it wont do problems 
             if (headerParts.length == 2) {
                 frame.headers.put(headerParts[0], headerParts[1]);
             }
             i++;
         }
-        
-        StringBuilder bodyBuilder = new StringBuilder(); //the emtpy line 
-        i++;
-        while (i < lines.length) {
-            bodyBuilder.append(lines[i]);
-            if (i < lines.length - 1) bodyBuilder.append("\n"); // Restore newlines
-            i++;
-        }
-        
-        // Remove the null character '\u0000' if present at end
-        String rawBody = bodyBuilder.toString();
-        if (rawBody.endsWith("\u0000")) {
-            rawBody = rawBody.substring(0, rawBody.length() - 1);
-        }
-        frame.body = rawBody;
 
+    String rawBody = ""; 
+    i++; 
+
+    while (i < lines.length) {
+        rawBody += lines[i];
+        if (i < lines.length - 1) {
+            rawBody += "\n"; 
+        }
+        i++;
+    }
+
+    
+    if (rawBody.endsWith("\u0000")) {
+        rawBody = rawBody.substring(0, rawBody.length() - 1);
+    }
+
+    frame.body = rawBody;
         return frame;
     }
 }

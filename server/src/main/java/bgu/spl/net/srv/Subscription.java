@@ -1,6 +1,5 @@
 package bgu.spl.net.srv;
 
-//. New top-level helper class to store subscription info (replaces nested class)
 public class Subscription {
     private final int connectionId;
     private final int subscriptionId;

@@ -40,7 +40,7 @@ public abstract class BaseServer<T> implements Server<T> {
 
                 Socket clientSock = serverSock.accept();
 
-                MessagingProtocol<T> protocol = protocolFactory.get();
+                StompMessagingProtocol<T> protocol = protocolFactory.get();
                 
                 ((StompMessagingProtocol) protocol).start(idCounter, (ConnectionsImpl<String>) connections); 
 

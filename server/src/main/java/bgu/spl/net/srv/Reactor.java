@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 public class Reactor<T> implements Server<T> {
 
     private final int port;
-    private final Supplier<MessagingProtocol<T>> protocolFactory;
+    private final Supplier<StompMessagingProtocol<T>> protocolFactory;
     private final Supplier<MessageEncoderDecoder<T>> readerFactory;
     private final ActorThreadPool pool;
     private Selector selector;
@@ -31,7 +31,7 @@ public class Reactor<T> implements Server<T> {
     public Reactor(
             int numThreads,
             int port,
-            Supplier<MessagingProtocol<T>> protocolFactory,
+            Supplier<StompMessagingProtocol<T>> protocolFactory,
             Supplier<MessageEncoderDecoder<T>> readerFactory) {
 
         this.pool = new ActorThreadPool(numThreads);
@@ -99,7 +99,7 @@ public class Reactor<T> implements Server<T> {
         clientChan.configureBlocking(false);
         
         int connectionId = connectionIdCounter++;
-        MessagingProtocol<T> protocol = protocolFactory.get();
+        StompMessagingProtocol <T> protocol = protocolFactory.get();
         if (protocol instanceof StompMessagingProtocol) {
              ((StompMessagingProtocol<T>) protocol).start(connectionId, connections);
         }

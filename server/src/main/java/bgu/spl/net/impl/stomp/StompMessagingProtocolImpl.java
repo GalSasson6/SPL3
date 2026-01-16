@@ -178,7 +178,7 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
                 
                 for (Subscription sub : subscribers) {                
                     String messageFrame = "MESSAGE\n" +
-                                          "subscription:" + sub.getSubscriptionId() + "\n" + 
+                                          "subscription:" + sub.getSubscriptionId() + "\n" + //. <--- Unique ID here
                                           "message-id:" + messageId + "\n" +
                                           "destination:" + destination + "\n" +
                                           "\n" +

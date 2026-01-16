@@ -4,10 +4,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class ConnectionsImpl<T> implements Connections<T> {
-    //. Removed nested Subscription class in favor of top-level bgu.spl.net.srv.Subscription
 
     private final ConcurrentHashMap<Integer, ConnectionHandler<T>> handlers = new ConcurrentHashMap<>();
-    // Changed value type from Integer to Subscription
     private final ConcurrentHashMap<String, ConcurrentLinkedQueue<Subscription>> topics = new ConcurrentHashMap<>(); //. Updated to use top-level Subscription class
 
     @Override
@@ -25,8 +23,6 @@ public class ConnectionsImpl<T> implements Connections<T> {
         ConcurrentLinkedQueue<Subscription> subscribers = topics.get(channel);
         if (subscribers != null) {
             for (Subscription sub : subscribers) {
-                // Note: This sends the SAME message object to everyone. 
-                // For STOMP unique headers, loop manually in the Protocol using getSubscribers()
                 send(sub.getConnectionId(), msg);
             }
         }
@@ -35,7 +31,6 @@ public class ConnectionsImpl<T> implements Connections<T> {
     @Override
     public void disconnect(int connectionId) {
         handlers.remove(connectionId);
-        // Also remove user from all topics
         for (ConcurrentLinkedQueue<Subscription> queue : topics.values()) {
             queue.removeIf(sub -> sub.getConnectionId() == connectionId);
         }
@@ -46,10 +41,9 @@ public class ConnectionsImpl<T> implements Connections<T> {
         handlers.put(connectionId, handler);
     }
 
-    // UPDATE: Now accepts subscriptionId
     public void subscribe(String channel, int connectionId, int subscriptionId) {
         topics.computeIfAbsent(channel, k -> new ConcurrentLinkedQueue<>())
-              .add(new Subscription(connectionId, subscriptionId)); //. Uses top-level Subscription class
+              .add(new Subscription(connectionId, subscriptionId)); 
     }
 
     @Override
@@ -60,8 +54,8 @@ public class ConnectionsImpl<T> implements Connections<T> {
         }
     }
     
-    // NEW: Getter for the Protocol to perform the unique loop
-    public ConcurrentLinkedQueue<Subscription> getSubscribers(String channel) { //. Returns top-level Subscription class list
+    public ConcurrentLinkedQueue<Subscription> getSubscribers(String channel) { 
         return topics.get(channel);
     }
 }
+//

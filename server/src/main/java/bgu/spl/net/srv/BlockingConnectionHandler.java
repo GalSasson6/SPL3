@@ -7,6 +7,8 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.channels.SelectionKey;
 public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler<T> {
 
     private final StompMessagingProtocol<T> protocol;
@@ -33,11 +35,8 @@ public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler
             while (!protocol.shouldTerminate() && connected && (read = in.read()) >= 0) {
                 T nextMessage = encdec.decodeNextByte((byte) read);
                 if (nextMessage != null) {
-                    T response = protocol.process(nextMessage);
-                    if (response != null) {
-                        out.write(encdec.encode(response));
-                        out.flush();
-                    }
+                    protocol.process(nextMessage);
+                
                 }
             }
 
@@ -53,8 +52,15 @@ public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler
         sock.close();
     }
 
-    @Override
-    public void send(T msg) {
-        //IMPLEMENT IF NEEDED
+@Override
+public synchronized void send(T msg) {
+    if (msg != null) {
+        try {
+            out.write(encdec.encode(msg));
+            out.flush();
+        } catch (IOException ex) {
+            ex.printStackTrace();
+        }
     }
+}
 }

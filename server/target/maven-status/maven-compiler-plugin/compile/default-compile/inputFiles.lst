@@ -1,8 +1,10 @@
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/newsfeed/NewsFeedClientMain.java
+/workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/stomp/StompFrame.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/srv/ActorThreadPool.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/srv/ConnectionsImpl.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/data/LoginStatus.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/echo/LineMessageEncoderDecoder.java
+/workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/stomp/StompMessageEncoderDecoder.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/echo/EchoServer.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/rci/ObjectEncoderDecoder.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/srv/NonBlockingConnectionHandler.java
@@ -10,6 +12,7 @@
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/srv/BaseServer.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/newsfeed/FetchNewsCommand.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/stomp/StompServer.java
+/workspaces/SPL3/server/src/main/java/bgu/spl/net/srv/Subscription.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/newsfeed/NewsFeedServerMain.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/impl/rci/RemoteCommandInvocationProtocol.java
 /workspaces/SPL3/server/src/main/java/bgu/spl/net/srv/Server.java

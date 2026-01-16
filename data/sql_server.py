@@ -11,6 +11,7 @@ the methods below.
 import socket
 import sys
 import threading
+import sqlite3 as sql
 
 
 SERVER_NAME = "STOMP_PYTHON_SQL_SERVER"  # DO NOT CHANGE!
@@ -30,15 +31,61 @@ def recv_null_terminated(sock: socket.socket) -> str:
 
 
 def init_database():
+    conn = sql.connect(DB_FILE)
+    cursor = conn.cursor()
+    create_table = """
+    CREATE TABLE IF NOT EXISTS Users (
+        username TEXT PRIMARY KEY,
+        password TEXT NOT NULL,
+        last_login INTEGER
+    );
+    """
+    cursor.execute(create_table) 
+    conn.commit()
+    conn.close()
+
+
+
     pass
 
 
 def execute_sql_command(sql_command: str) -> str:
-    return "done"
+    conn = None
+    try:
+        conn = sql.connect(DB_FILE)
+        cursor = conn.cursor()
+        cursor.execute(sql_command)
+        conn.commit()
+        return "done"
+        
+    except sql.Error as e:
+        print(f"SQL Error: {e}")
+        return "error"
+        
+    finally:
+        if conn:
+            conn.close()
 
 
-def execute_sql_query(sql_query: str) -> str:
-    return "done"
+
+def execute_sql_query(sql_query: str) -> list:
+    conn = None
+    try:
+        conn = sql.connect(DB_FILE)
+        cursor = conn.cursor()
+        cursor.execute(sql_query)
+        rows = cursor.fetchall()
+        return rows
+
+            
+    except sql.Error as e:
+        print(f"SQL Error: {e}")
+        return []
+        
+    finally:
+        if conn:
+            conn.close()
+
 
 
 def handle_client(client_socket: socket.socket, addr):
@@ -94,6 +141,7 @@ def start_server(host="127.0.0.1", port=7778):
 
 
 if __name__ == "__main__":
+    init_database()
     port = 7778
     if len(sys.argv) > 1:
         raw_port = sys.argv[1].strip()

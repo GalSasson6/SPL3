@@ -4,24 +4,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class ConnectionsImpl<T> implements Connections<T> {
-
-    // Helper class to store subscription info
-    public static class Subscription {
-        private final int connectionId;
-        private final int subscriptionId;
-
-        public Subscription(int connectionId, int subscriptionId) {
-            this.connectionId = connectionId;
-            this.subscriptionId = subscriptionId;
-        }
-
-        public int getConnectionId() { return connectionId; }
-        public int getSubscriptionId() { return subscriptionId; }
-    }
+    //. Removed nested Subscription class in favor of top-level bgu.spl.net.srv.Subscription
 
     private final ConcurrentHashMap<Integer, ConnectionHandler<T>> handlers = new ConcurrentHashMap<>();
     // Changed value type from Integer to Subscription
-    private final ConcurrentHashMap<String, ConcurrentLinkedQueue<Subscription>> topics = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, ConcurrentLinkedQueue<Subscription>> topics = new ConcurrentHashMap<>(); //. Updated to use top-level Subscription class
 
     @Override
     public boolean send(int connectionId, T msg) {
@@ -62,7 +49,7 @@ public class ConnectionsImpl<T> implements Connections<T> {
     // UPDATE: Now accepts subscriptionId
     public void subscribe(String channel, int connectionId, int subscriptionId) {
         topics.computeIfAbsent(channel, k -> new ConcurrentLinkedQueue<>())
-              .add(new Subscription(connectionId, subscriptionId));
+              .add(new Subscription(connectionId, subscriptionId)); //. Uses top-level Subscription class
     }
 
     @Override
@@ -74,7 +61,7 @@ public class ConnectionsImpl<T> implements Connections<T> {
     }
     
     // NEW: Getter for the Protocol to perform the unique loop
-    public ConcurrentLinkedQueue<Subscription> getSubscribers(String channel) {
+    public ConcurrentLinkedQueue<Subscription> getSubscribers(String channel) { //. Returns top-level Subscription class list
         return topics.get(channel);
     }
 }

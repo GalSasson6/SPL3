@@ -8,7 +8,8 @@ import bgu.spl.net.impl.data.Database;
 import bgu.spl.net.impl.data.LoginStatus;
 import bgu.spl.net.srv.Connections;
 //. Added this import so we can cast to ConnectionsImpl and access the subscriber list
-import bgu.spl.net.srv.ConnectionsImpl; 
+import bgu.spl.net.srv.ConnectionsImpl; //. Keep import for casting to access getSubscribers
+import bgu.spl.net.srv.Subscription; //. Use top-level Subscription class instead of nested class
 
 public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> {
 
@@ -180,7 +181,7 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
                 int messageId = messageid.getAndIncrement();
                 
                 //. 2. Iterate manually over every subscriber
-                for (ConnectionsImpl.Subscription sub : subscribers) {
+                for (Subscription sub : subscribers) { //. Iterate using top-level Subscription class
                     
                     //. 3. Build a UNIQUE message for this specific subscriber using their subscriptionId
                     String messageFrame = "MESSAGE\n" +

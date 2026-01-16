@@ -74,7 +74,6 @@ public class Reactor<T> implements Server<T> {
             }
 
         } catch (ClosedSelectorException ex) {
-            //do nothing - server was requested to be closed
         } catch (IOException ex) {
             ex.printStackTrace();
         }

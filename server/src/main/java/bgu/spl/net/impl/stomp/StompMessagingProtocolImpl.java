@@ -2,14 +2,17 @@ package bgu.spl.net.impl.stomp;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 import bgu.spl.net.api.StompMessagingProtocol;
 import bgu.spl.net.impl.data.Database;
 import bgu.spl.net.impl.data.LoginStatus;
 import bgu.spl.net.srv.Connections;
-//. Added this import so we can cast to ConnectionsImpl and access the subscriber list
-import bgu.spl.net.srv.ConnectionsImpl; //. Keep import for casting to access getSubscribers
-import bgu.spl.net.srv.Subscription; //. Use top-level Subscription class instead of nested class
+import bgu.spl.net.srv.ConnectionsImpl; 
+import bgu.spl.net.srv.Subscription; 
+import java.util.Map.Entry; 
+import java.util.concurrent.ConcurrentHashMap;
+
 
 public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> {
 
@@ -124,8 +127,6 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
 
         activeSubscriptions.put(ID, topic);
         
-        //. FIX: Parse ID to integer and pass it to the updated subscribe method
-        //. This ensures ConnectionsImpl knows WHICH subscription ID belongs to this user/topic
         int subId = Integer.parseInt(ID);
         connections.subscribe(topic, connectionId, subId);
 
@@ -169,30 +170,21 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
             return;
         }
         
-        //. FIX: Logic to broadcast unique messages to each subscriber
-        //. We removed the generic 'connections.send(destination, msg)' because it cannot handle unique IDs.
         
-        //. 1. Cast to ConnectionsImpl to access the subscriber list
-        //. (We cast because 'getSubscribers' is not in the generic Connections interface)
         if (connections instanceof ConnectionsImpl) {
-            var subscribers = ((ConnectionsImpl<T>) connections).getSubscribers(destination);
-            
+            ConcurrentLinkedQueue<Subscription> subscribers = ((ConnectionsImpl<T>) connections).getSubscribers(destination);
             if (subscribers != null) {
                 int messageId = messageid.getAndIncrement();
                 
-                //. 2. Iterate manually over every subscriber
-                for (Subscription sub : subscribers) { //. Iterate using top-level Subscription class
-                    
-                    //. 3. Build a UNIQUE message for this specific subscriber using their subscriptionId
+                for (Subscription sub : subscribers) {                
                     String messageFrame = "MESSAGE\n" +
-                                          "subscription:" + sub.getSubscriptionId() + "\n" + //. <--- Unique ID here
+                                          "subscription:" + sub.getSubscriptionId() + "\n" + 
                                           "message-id:" + messageId + "\n" +
                                           "destination:" + destination + "\n" +
                                           "\n" +
                                           body + 
                                           "\u0000";
                     
-                    //. 4. Send directly to the specific client
                     connections.send(sub.getConnectionId(), (T) messageFrame);
                 }
             }

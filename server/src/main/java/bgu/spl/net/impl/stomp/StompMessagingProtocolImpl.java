@@ -161,6 +161,12 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
         String body = frame.getBody();
         String receiptId = frame.getHeader("receipt");
 
+        String fileHeader = frame.getHeader("file");
+        if (fileHeader != null) {
+            String username = getUserFromBody(body);
+            Database.getInstance().trackFileUpload(username, fileHeader, destination);
+        }
+
         if (destination == null) {
             connections.send(connectionId, (T) createErrorFrame("Missing destination"));
             return;
@@ -178,7 +184,7 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
                 
                 for (Subscription sub : subscribers) {                
                     String messageFrame = "MESSAGE\n" +
-                                          "subscription:" + sub.getSubscriptionId() + "\n" + //. <--- Unique ID here
+                                          "subscription:" + sub.getSubscriptionId() + "\n" + 
                                           "message-id:" + messageId + "\n" +
                                           "destination:" + destination + "\n" +
                                           "\n" +
@@ -211,4 +217,20 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
     private String createErrorFrame(String msg) { 
         return "ERROR\nmessage:" + msg + "\n\n" + msg + "\u0000"; 
     }
+    private String getUserFromBody(String body) {
+        if (body == null) {
+            return "no name";
+        }
+        String[] lines = body.split("\n");
+        for (String line : lines) {
+            if (line.trim().startsWith("user:")) {
+                return line.split(":", 2)[1].trim();
+            }
+        }
+        return "no name";   
+}
+
+
+
+
 }

@@ -31,22 +31,45 @@ def recv_null_terminated(sock: socket.socket) -> str:
 
 
 def init_database():
+    """Creates the tables required by the Java Database class."""
     conn = sql.connect(DB_FILE)
     cursor = conn.cursor()
-    create_table = """
-    CREATE TABLE IF NOT EXISTS Users (
+    
+    # 1. Users Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS users (
         username TEXT PRIMARY KEY,
         password TEXT NOT NULL,
-        last_login INTEGER
+        registration_date TEXT
     );
-    """
-    cursor.execute(create_table) 
+    """)
+
+    #Login History Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS login_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL,
+        login_time TEXT NOT NULL,
+        logout_time TEXT,
+        FOREIGN KEY(username) REFERENCES users(username)
+    );
+    """)
+
+    #File Tracking Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS file_tracking (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        upload_time TEXT NOT NULL,
+        game_channel TEXT NOT NULL,
+        FOREIGN KEY(username) REFERENCES users(username)
+    );
+    """)
+
     conn.commit()
     conn.close()
-
-
-
-    pass
+    print(f"[{SERVER_NAME}] Database init ")
 
 
 def execute_sql_command(sql_command: str) -> str:
@@ -65,7 +88,6 @@ def execute_sql_command(sql_command: str) -> str:
     finally:
         if conn:
             conn.close()
-
 
 
 def execute_sql_query(sql_query: str) -> list:
@@ -87,7 +109,6 @@ def execute_sql_query(sql_query: str) -> list:
             conn.close()
 
 
-
 def handle_client(client_socket: socket.socket, addr):
     print(f"[{SERVER_NAME}] Client connected from {addr}")
 
@@ -100,7 +121,16 @@ def handle_client(client_socket: socket.socket, addr):
             print(f"[{SERVER_NAME}] Received:")
             print(message)
 
-            client_socket.sendall(b"done\0")
+            msg_upper = message.strip().upper()
+            response = ""
+
+            if msg_upper.startswith("SELECT"):
+                rows = execute_sql_query(message)
+                response = "SUCCESS|" + "|".join([str(row) for row in rows])
+            else:
+                response = execute_sql_command(message)
+
+            client_socket.sendall((response + "\0").encode("utf-8"))
 
     except Exception as e:
         print(f"[{SERVER_NAME}] Error handling client {addr}: {e}")
@@ -130,6 +160,7 @@ def start_server(host="127.0.0.1", port=7778):
                 daemon=True
             )
             t.start()
+
 
     except KeyboardInterrupt:
         print(f"\n[{SERVER_NAME}] Shutting down server...")

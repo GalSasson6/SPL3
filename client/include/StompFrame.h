@@ -7,9 +7,9 @@
 class StompFrame
 {
 private:
-    std::string command;
-    std::map<std::string, std::string> headers;
-    std::string body;
+    std::string command = "";
+    std::map<std::string,std::string> headers = {};
+    std::string body = "";
 
 public:
     StompFrame(const std::string &c, const std::map<std::string, std::string> &h, const std::string &b);

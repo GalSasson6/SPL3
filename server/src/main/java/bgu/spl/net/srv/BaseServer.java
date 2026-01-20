@@ -39,6 +39,7 @@ public abstract class BaseServer<T> implements Server<T> {
             while (!Thread.currentThread().isInterrupted()) {
 
                 Socket clientSock = serverSock.accept();
+                System.out.println("**optional** Accepted new client connection id=" + idCounter);
 
                 StompMessagingProtocol<T> protocol = protocolFactory.get();
                 
@@ -50,7 +51,7 @@ public abstract class BaseServer<T> implements Server<T> {
                         protocol);
 
                 connections.connect(idCounter, handler); 
-                
+                System.out.println("**optional** Connection handler created for id=" + idCounter);
                 execute(handler);
                 idCounter++;
             }

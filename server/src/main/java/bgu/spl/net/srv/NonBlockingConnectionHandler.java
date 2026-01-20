@@ -55,6 +55,7 @@ public NonBlockingConnectionHandler(
                     while (buf.hasRemaining()) {
                         T nextMessage = encdec.decodeNextByte(buf.get());
                         if (nextMessage != null) {
+                            System.out.println("**optional** Decoded message in NonBlockingConnectionHandler for id=" + connectionId);
                             protocol.process(nextMessage);
                         }
                     }
@@ -63,6 +64,7 @@ public NonBlockingConnectionHandler(
                 }
             };
         } else {
+            System.out.println("**optional** NonBlockingConnectionHandler read failed, closing id=" + connectionId);
             releaseBuffer(buf);
             close();
             return null;
@@ -72,6 +74,7 @@ public NonBlockingConnectionHandler(
 
     public void close() {
         try {
+            System.out.println("**optional** Closing NonBlockingConnectionHandler for id=" + connectionId);
             connections.disconnect(connectionId); // Removes user from Connections map
             chan.close();
             
@@ -90,6 +93,7 @@ public NonBlockingConnectionHandler(
                 ByteBuffer top = writeQueue.peek();
                 chan.write(top);
                 if (top.hasRemaining()) {
+                    System.out.println("**optional** Partial write in NonBlockingConnectionHandler for id=" + connectionId);
                     return;
                 } else {
                     writeQueue.remove();
@@ -123,6 +127,7 @@ public NonBlockingConnectionHandler(
 @Override
 public void send(T msg) {
     if (msg != null) {
+        System.out.println("**optional** Queueing message in NonBlockingConnectionHandler for id=" + connectionId);
         writeQueue.add(ByteBuffer.wrap(encdec.encode(msg)));
         reactor.updateInterestedOps(chan,SelectionKey.OP_READ|SelectionKey.OP_WRITE);
     }

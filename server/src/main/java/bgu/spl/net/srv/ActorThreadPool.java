@@ -28,15 +28,18 @@ public class ActorThreadPool {
     public void submit(Object act, Runnable r) {
         synchronized (act) {
             if (!playingNow.contains(act)) {
+                System.out.println("**optional** ActorThreadPool starting new actor task");
                 playingNow.add(act);
                 execute(r, act);
             } else {
+                System.out.println("**optional** ActorThreadPool queueing actor task");
                 pendingRunnablesOf(act).add(r);
             }
         }
     }
 
     public void shutdown() {
+        System.out.println("**optional** ActorThreadPool shutting down");
         threads.shutdownNow();
     }
 
@@ -50,6 +53,7 @@ public class ActorThreadPool {
             actsRWLock.writeLock().lock();
             acts.put(act, pendingRunnables = new LinkedList<>());
             actsRWLock.writeLock().unlock();
+            System.out.println("**optional** ActorThreadPool created new pending queue");
         }
         return pendingRunnables;
     }
@@ -68,8 +72,10 @@ public class ActorThreadPool {
         synchronized (act) {
             Queue<Runnable> pending = pendingRunnablesOf(act);
             if (pending.isEmpty()) {
+                System.out.println("**optional** ActorThreadPool actor complete, no pending tasks");
                 playingNow.remove(act);
             } else {
+                System.out.println("**optional** ActorThreadPool actor complete, running next task");
                 execute(pending.poll(), act);
             }
         }

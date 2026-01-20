@@ -16,6 +16,7 @@ void parseLogin(std::string& host, short& port, std::string& username, std::stri
     std::string input;
     std::string block;
     while(std::getline(std::cin, input)){
+        std::cout << "**optional** Parsing login input" << std::endl;
         std::stringstream stream(input);
         int count = 0;
         while (stream >> block)
@@ -54,6 +55,7 @@ void parseLogin(std::string& host, short& port, std::string& username, std::stri
 void sendEventsFromFileToServer(const std::string& filePath, ConnectionHandler& connectionHandler, const std::string& username, StompProtocol& protocol) {
     try {
         names_and_events data = parseEventsFile(filePath);
+        std::cout << "**optional** Loaded events file " << filePath << " with " << data.events.size() << " events" << std::endl;
         for(char &c : data.team_a_name) c = tolower(c);
         for(char &c : data.team_b_name) c = tolower(c);
         std::string game_name = data.team_a_name + "_" + data.team_b_name;
@@ -65,6 +67,7 @@ void sendEventsFromFileToServer(const std::string& filePath, ConnectionHandler& 
         }
         
         for (const auto& event : data.events) {
+            std::cout << "**optional** Sending event " << event.get_name() << " to destination " << destination << std::endl;
             std::string body = protocol.formatOfEventBody(event, username, data.team_a_name, data.team_b_name);
             protocol.addEvent(destination, body);
 
@@ -114,6 +117,7 @@ bool checkfileExists(const std::string& filepath) {
 void listen_to_socket(ConnectionHandler& connectionHandler, StompProtocol& protocol) {
     std::string command;
     while (connectionHandler.getLine(command)) {   
+        std::cout << "**optional** Received frame command=" << command << std::endl;
         
         // --- FIX: Trim invisible characters (\n, \r) from command ---
         int len = command.length();
@@ -141,12 +145,14 @@ void listen_to_socket(ConnectionHandler& connectionHandler, StompProtocol& proto
             size_t index = current_line.find(':');
             if (index != std::string::npos) {
                 headers[current_line.substr(0, index)] = current_line.substr(index + 1);
+                std::cout << "**optional** Parsed header " << current_line.substr(0, index) << "=" << current_line.substr(index + 1) << std::endl;
             }
             current_line.clear();
         }
 
         std::string body;
         connectionHandler.getFrameAscii(body, '\0');
+        std::cout << "**optional** Received frame body length=" << body.length() << std::endl;
         
         StompFrame frame(command, headers, body);
         
@@ -174,6 +180,7 @@ void listen_to_socket(ConnectionHandler& connectionHandler, StompProtocol& proto
 void listen_to_keyboard(ConnectionHandler& connectionHandler, int& receipt_counter, const std::string& username, StompProtocol& protocol) {
     std::string input;
     while (std::getline(std::cin, input)) {
+        std::cout << "**optional** User input received: " << input << std::endl;
         std::stringstream stream(input);
         std::vector<std::string> blocks;
         std::string block;
@@ -219,6 +226,7 @@ void listen_to_keyboard(ConnectionHandler& connectionHandler, int& receipt_count
         }
         
         receipt_counter++;
+        std::cout << "**optional** Preparing command=" << command << " receipt=" << receipt_counter << std::endl;
                     
         if (command == "SUBSCRIBE") {
             if (!protocol.subscribeToGame(command, destination, receipt_counter, stompFrame)) 
@@ -257,6 +265,7 @@ int main(int argc, char *argv[]) {
     StompProtocol protocol;
 
     parseLogin(host, port, username, password);
+    std::cout << "**optional** Login parsed host=" << host << " port=" << port << " username=" << username << std::endl;
 
     std::map<std::string, std::string> headers = {
         {"accept-version", "1.2"},
@@ -276,6 +285,7 @@ int main(int argc, char *argv[]) {
         return -1;
     }
 
+    std::cout << "**optional** Sending CONNECT frame" << std::endl;
     connectionHandler.sendLine(message_to_server);
 
     std::thread worker_listen_to_socket(listen_to_socket, std::ref(connectionHandler), std::ref(protocol));

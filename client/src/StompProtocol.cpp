@@ -7,6 +7,7 @@ StompProtocol::StompProtocol()
     : game_updates(), remember_ids(), subscription_counter(0), disconnect_receipt(-1), shouldTerminate(false), mtx() {}
 
 void StompProtocol::setDisconnectReceipt(int receipt) {
+    std::cout << "**optional** Setting disconnect receipt to " << receipt << std::endl;
     disconnect_receipt = receipt;
 }
 
@@ -19,6 +20,7 @@ bool StompProtocol::disconnectOnReceipt(const StompFrame& frame) {
         try {
             int value = std::stoi(frame.getHeaders().at("receipt-id"));
             if (value == disconnect_receipt) {
+                std::cout << "**optional** Disconnect receipt matched: " << value << std::endl;
                 shouldTerminate = true; 
                 return true; 
             }
@@ -42,11 +44,13 @@ void StompProtocol::saveGameUpdate(const StompFrame& frame) {
     } else {
         std::lock_guard<std::mutex> lock(mtx);
         game_updates[destination].push_back(frame.getBody());
+        std::cout << "**optional** Saved update for destination=" << destination << " total=" << game_updates[destination].size() << std::endl;
     }
 }
 
 bool StompProtocol::disconnectOnError(const StompFrame& frame) {
     std::cerr << "ERROR frame received from server: " << frame.getBody() << std::endl;
+    std::cout << "**optional** Disconnecting due to ERROR frame" << std::endl;
     shouldTerminate = true;
     return true; 
 }
@@ -55,12 +59,14 @@ bool StompProtocol::subscribeToGame(const std::string& command, const std::strin
     try {
         remember_ids.at(destination);
         std::cout << "Already subscribed to " << destination << std::endl;
+        std::cout << "**optional** Subscribe skipped, already subscribed to " << destination << std::endl;
         return false;
     }
     catch(std::out_of_range& e) {
         subscription_counter++;
         remember_ids[destination] = subscription_counter;
         stompFrame = StompFrame(command, {{"destination", "/" + destination}, {"id", std::to_string(subscription_counter)}, {"receipt", std::to_string(receipt_counter)}}, "");
+        std::cout << "**optional** Subscribing to " << destination << " with id=" << subscription_counter << " receipt=" << receipt_counter << std::endl;
         return true;
     }
 }
@@ -70,10 +76,12 @@ bool StompProtocol::unsubscribeFromTheGame(const std::string& command, const std
         int id = remember_ids.at(destination);
         stompFrame = StompFrame(command, {{"id", std::to_string(id)}, {"receipt", std::to_string(receipt_counter)}}, "");
         remember_ids.erase(destination);
+        std::cout << "**optional** Unsubscribing from " << destination << " with id=" << id << " receipt=" << receipt_counter << std::endl;
         return true;
     }
     catch(std::out_of_range& e) {
         std::cerr << "Not subscribed to " << destination << std::endl;
+        std::cout << "**optional** Unsubscribe skipped, not subscribed to " << destination << std::endl;
         return false;
     }
 }
@@ -88,6 +96,7 @@ std::string StompProtocol::formatOfEventBody(const Event& event, std::string use
     body += "team a updates: ...\n";       
     body += "team b updates: ...\n";       
     body += "description: " + event.get_discription();
+    std::cout << "**optional** Formatted event body for user=" << username << " event=" << event.get_name() << std::endl;
     return body;
 }
 
@@ -100,6 +109,7 @@ void StompProtocol::createSummaryFile(const std::vector<std::string>& blocks, co
         std::string game_name = blocks[1];
         std::string for_username = blocks[2];
         std::string file_path = blocks[3];
+        std::cout << "**optional** Creating summary for game=" << game_name << " user=" << for_username << " file=" << file_path << std::endl;
 
         if (for_username != username) {
             std::cerr << "Can only request summary for own user" << std::endl;
@@ -200,6 +210,7 @@ void StompProtocol::createSummaryFile(const std::vector<std::string>& blocks, co
         }
         file.close();
         std::cout << "Summary updated" << std::endl;
+        std::cout << "**optional** Summary file written to " << file_path << std::endl;
         return; 
 
     } catch (std::exception& e) {
@@ -211,8 +222,10 @@ void StompProtocol::createSummaryFile(const std::vector<std::string>& blocks, co
 void StompProtocol::addEvent(const std::string& destination, const std::string& body) {
     std::lock_guard<std::mutex> lock(mtx);
     game_updates[destination].push_back(body);
+    std::cout << "**optional** Added local event for destination=" << destination << " total=" << game_updates[destination].size() << std::endl;
 }
 
 bool StompProtocol::isSubscribed(const std::string& destination) const {
+    std::cout << "**optional** Checking subscription for destination=" << destination << std::endl;
     return remember_ids.find(destination) != remember_ids.end();
 }

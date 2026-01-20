@@ -92,13 +92,31 @@ std::string StompProtocol::formatOfEventBody(const Event& event, std::string use
     body += "team b: " + team_b + "\n";
     body += "event name: " + event.get_name() + "\n";
     body += "time: " + std::to_string(event.get_time()) + "\n";
-    body += "general game updates: ...\n"; 
-    body += "team a updates: ...\n";       
-    body += "team b updates: ...\n";       
-    body += "description: " + event.get_discription();
-    std::cout << "**optional** Formatted event body for user=" << username << " event=" << event.get_name() << std::endl;
+
+    // --- FIX STARTS HERE ---
+    // Iterate over the maps to add real data instead of "..."
+    
+    body += "general game updates:\n";
+    for (const auto& pair : event.get_game_updates()) {
+        body += pair.first + ":" + pair.second + "\n";
+    }
+
+    body += "team a updates:\n";
+    for (const auto& pair : event.get_team_a_updates()) {
+        body += pair.first + ":" + pair.second + "\n";
+    }
+
+    body += "team b updates:\n";
+    for (const auto& pair : event.get_team_b_updates()) {
+        body += pair.first + ":" + pair.second + "\n";
+    }
+    // --- FIX ENDS HERE ---
+
+    body += "description:\n" + event.get_discription();
+    
     return body;
 }
+
 
 void StompProtocol::createSummaryFile(const std::vector<std::string>& blocks, const std::string& username) {
     try {

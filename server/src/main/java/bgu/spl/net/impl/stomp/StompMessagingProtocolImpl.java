@@ -1,87 +1,75 @@
 package bgu.spl.net.impl.stomp;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.ConcurrentLinkedQueue;
-
 import bgu.spl.net.api.StompMessagingProtocol;
 import bgu.spl.net.impl.data.Database;
 import bgu.spl.net.impl.data.LoginStatus;
 import bgu.spl.net.srv.Connections;
-import bgu.spl.net.srv.ConnectionsImpl; 
-import bgu.spl.net.srv.Subscription; 
-import java.util.Map.Entry; 
-import java.util.concurrent.ConcurrentHashMap;
+import bgu.spl.net.srv.ConnectionsImpl;
+import bgu.spl.net.srv.Subscription;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
-public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> {
+public class StompMessagingProtocolImpl implements StompMessagingProtocol<String> {
 
     private int connectionId;
-    private Connections<T> connections;
+    private Connections<String> connections;
     private boolean shouldTerminate = false;
-    private boolean isLoggedIn = false; 
-    private Map<String, String> activeSubscriptions = new HashMap<>();
-    private static java.util.concurrent.atomic.AtomicInteger messageid = new java.util.concurrent.atomic.AtomicInteger(0);
+    private boolean isLoggedIn = false;
+    private Map<String, String> activeSubscriptions = new HashMap<>(); // map { subId : topic }
+    private static AtomicInteger messageIdCounter = new AtomicInteger(0);
 
     @Override
-    public void start(int connectionId, Connections<T> connections) {
+    public void start(int connectionId, Connections<String> connections) {
         this.connectionId = connectionId;
         this.connections = connections;
         this.shouldTerminate = false;
+        this.isLoggedIn = false;
     }
 
     @Override
-    public void process(T message) {
-        StompFrame frame = StompFrame.parse((String) message);
+    public void process(String message) {
+        StompFrame frame = StompFrame.parse(message);
         String command = frame.getCommand();
-        String login = frame.getHeader("login");
-        String passcode = frame.getHeader("passcode");
 
         if (command.equals("CONNECT")) {
-            performLogin(login, passcode); 
+            String login = frame.getHeader("login");
+            String passcode = frame.getHeader("passcode");
+            performLogin(login, passcode);
+        } else if (isLoggedIn) {
+            switch (command) {
+                case "DISCONNECT":
+                    handleDisconnect(frame);
+                    break;
+                case "SUBSCRIBE":
+                    handleSubscribe(frame);
+                    break;
+                case "UNSUBSCRIBE":
+                    handleUnsubscribe(frame);
+                    break;
+                case "SEND":
+                    handleSend(frame);
+                    break;
+                default:
+                    // Unknown command - ignore or send error
+                    break;
+            }
+        } else {
+            // Client tried to send a command before logging in
+            sendError("Not logged in", "You must log in first.");
+            // Optional: disconnect here if strict
         }
-        else if (isLoggedIn) { 
-            if (command.equals("DISCONNECT")) {
-                String receiptId = frame.getHeader("receipt");
-                Database.getInstance().logout(connectionId);
-                String response = "RECEIPT\nreceipt-id:" + receiptId + "\n\n\u0000";
-                connections.send(connectionId, (T) response);
-                connections.disconnect(connectionId);
-                terminate();
-            }
-            else if (command.equals("SUBSCRIBE")) {
-                handleSubscribe(frame);
-            }
-            else if (command.equals("UNSUBSCRIBE")) {
-                handleunsubscribe(frame);
-            }
-            else if (command.equals("SEND")) {
-                handleSends(frame);
-            }
-        } 
-        else {
-            connections.send(connectionId, (T) createErrorFrame("Not logged in"));
-        }
-    }    
+    }
 
     @Override
     public boolean shouldTerminate() {
         return shouldTerminate;
     }
 
-    protected void terminate() {
-        shouldTerminate = true;
-    }
-
-    protected int getConnectionId() {
-        return connectionId;
-    }
-
-    protected Connections<T> getConnections() {
-        return connections;
-    }
-
-    private boolean performLogin(String login, String passcode) {
+    private void performLogin(String login, String passcode) {
+        // Calls the Database. If user exists, Database MUST verify password.
         LoginStatus status = Database.getInstance().login(connectionId, login, passcode);
 
         if (status == LoginStatus.LOGGED_IN_SUCCESSFULLY || status == LoginStatus.ADDED_NEW_USER) {
@@ -89,148 +77,157 @@ public class StompMessagingProtocolImpl<T> implements StompMessagingProtocol<T> 
                               "version:1.2\n" +
                               "\n" +
                               "\u0000";
-            connections.send(connectionId, (T) response);
+            connections.send(connectionId, response);
             this.isLoggedIn = true;
-            return true;
         } else {
             String errorMsg = "Login failed";
-            if (status == LoginStatus.WRONG_PASSWORD) {
-                errorMsg = "Wrong password";
-            } else if (status == LoginStatus.ALREADY_LOGGED_IN) {
-                errorMsg = "User already logged in";
-            } else if (status == LoginStatus.CLIENT_ALREADY_CONNECTED) {
-                errorMsg = "The client is already logged in";
-            }
+            if (status == LoginStatus.WRONG_PASSWORD) errorMsg = "Wrong password";
+            else if (status == LoginStatus.ALREADY_LOGGED_IN) errorMsg = "User already logged in";
+            else if (status == LoginStatus.CLIENT_ALREADY_CONNECTED) errorMsg = "The client is already logged in";
 
-            String response = "ERROR\n" +
-                              "message:" + errorMsg + "\n" +
-                              "\n" +
-                              "\u0000";
-            connections.send(connectionId, (T) response);
+            sendError("Login failed", errorMsg);
             connections.disconnect(connectionId);
-            terminate();
-            this.isLoggedIn = false;
-            return false;
+            shouldTerminate = true;
         }
     }
-    
+
+    private void handleDisconnect(StompFrame frame) {
+        String receiptId = frame.getHeader("receipt");
+        Database.getInstance().logout(connectionId);
+        
+        if (receiptId != null) {
+            String response = "RECEIPT\nreceipt-id:" + receiptId + "\n\n\u0000";
+            connections.send(connectionId, response);
+        }
+        
+        connections.disconnect(connectionId);
+        shouldTerminate = true;
+    }
+
     private void handleSubscribe(StompFrame frame) {
         String topic = frame.getHeader("destination");
-        String ID = frame.getHeader("id");
-        String receiptId = frame.getHeader("receipt");
-
-        if (topic == null || ID == null) {
-            String error = "ERROR\n" + "message:Malformed frame\n" + "\n" + "\u0000";
-            connections.send(connectionId, (T) error);
-            return;
-        }
-
-        activeSubscriptions.put(ID, topic);
-        
-        int subId = Integer.parseInt(ID);
-        connections.subscribe(topic, connectionId, subId);
-
-        if (receiptId != null) {
-            String response = "RECEIPT\n" + "receipt-id:" + receiptId + "\n" + "\n" + "\u0000";
-            connections.send(connectionId, (T) response);
-        }
-    }
-
-    private void handleunsubscribe(StompFrame frame) {
         String id = frame.getHeader("id");
         String receiptId = frame.getHeader("receipt");
-        if (id == null) {
-            String error = "ERROR\n" +
-                           "message:Malformed frame\n" +
-                           "\n" +
-                           "Missing id header\u0000";
-            connections.send(connectionId, (T) error);
+
+        if (topic == null || id == null) {
+            sendError("Malformed frame", "Missing destination or id header");
             return;
         }
-        String topic = activeSubscriptions.get(id);
-        if (topic != null) {
-            connections.unsubscribe(topic, connectionId);
-            activeSubscriptions.remove(id);
-            String response = "RECEIPT\n" + "receipt-id:" + receiptId + "\n" + "\n" + "\u0000";
-            connections.send(connectionId, (T) response);
+
+        activeSubscriptions.put(id, topic);
+        // Note: connections.subscribe is safe to call even if using non-integer ID in map, 
+        // but Protocol interface expects int. Ensure client sends int-parseable ID if needed.
+        try {
+            int subId = Integer.parseInt(id);
+            connections.subscribe(topic, connectionId, subId);
+        } catch (NumberFormatException e) {
+             sendError("Malformed frame", "Subscription ID must be an integer");
+             return;
+        }
+
+        if (receiptId != null) {
+            sendReceipt(receiptId);
         }
     }
 
-    private void handleSends(StompFrame frame) {
+    private void handleUnsubscribe(StompFrame frame) {
+        String id = frame.getHeader("id");
+        String receiptId = frame.getHeader("receipt");
+
+        if (id == null) {
+            sendError("Malformed frame", "Missing id header");
+            return;
+        }
+
+        String topic = activeSubscriptions.remove(id);
+        if (topic != null) {
+            connections.unsubscribe(topic, connectionId);
+            if (receiptId != null) {
+                sendReceipt(receiptId);
+            }
+        } else {
+            // Subscription not found - arguably an error or just ignore
+            if (receiptId != null) sendReceipt(receiptId);
+        }
+    }
+
+    private void handleSend(StompFrame frame) {
         String destination = frame.getHeader("destination");
         String body = frame.getBody();
         String receiptId = frame.getHeader("receipt");
 
+        if (destination == null) {
+            sendError("Malformed frame", "Missing destination header");
+            return;
+        }
+
+        // 1. Verify user is subscribed to this topic
+        if (!activeSubscriptions.containsValue(destination)) {
+            sendError("Access Denied", "User not subscribed to topic " + destination);
+            return;
+        }
+
+        // 2. Track file upload if 'file' header exists
         String fileHeader = frame.getHeader("file");
         if (fileHeader != null) {
             String username = getUserFromBody(body);
             Database.getInstance().trackFileUpload(username, fileHeader, destination);
         }
 
-        if (destination == null) {
-            connections.send(connectionId, (T) createErrorFrame("Missing destination"));
-            return;
-        }
-        if (!activeSubscriptions.containsValue(destination)) {
-            connections.send(connectionId, (T) createErrorFrame("User not subscribed to topic " + destination));
-            return;
-        }
-        
-        
+        // 3. Send message to all subscribers
+        // We cast to ConnectionsImpl because the standard interface doesn't expose getSubscribers
         if (connections instanceof ConnectionsImpl) {
-            ConcurrentLinkedQueue<Subscription> subscribers = ((ConnectionsImpl<T>) connections).getSubscribers(destination);
+            ConcurrentLinkedQueue<Subscription> subscribers = ((ConnectionsImpl<String>) connections).getSubscribers(destination);
+            
             if (subscribers != null) {
-                int messageId = messageid.getAndIncrement();
+                int msgId = messageIdCounter.getAndIncrement();
                 
-                for (Subscription sub : subscribers) {                
+                for (Subscription sub : subscribers) {
                     String messageFrame = "MESSAGE\n" +
-                                          "subscription:" + sub.getSubscriptionId() + "\n" + 
-                                          "message-id:" + messageId + "\n" +
-                                          "destination:" + destination + "\n" +
-                                          "\n" +
-                                          body + 
-                                          "\u0000";
+                            "subscription:" + sub.getSubscriptionId() + "\n" +
+                            "message-id:" + msgId + "\n" +
+                            "destination:" + destination + "\n" +
+                            "\n" +
+                            body +
+                            "\u0000";
                     
-                    connections.send(sub.getConnectionId(), (T) messageFrame);
+                    connections.send(sub.getConnectionId(), messageFrame);
                 }
             }
         }
 
         if (receiptId != null) {
-            String response = "RECEIPT\n" +
-                              "receipt-id:" + receiptId + "\n" +
-                              "\n" +
-                              "\u0000";
-            connections.send(connectionId, (T) response); 
+            sendReceipt(receiptId);
         }
     }
 
-    private String getauthorid(String topic) {
-        for (Map.Entry<String, String> entry : activeSubscriptions.entrySet()) {
-            if (entry.getValue().equals(topic)) {
-                return entry.getKey();
-            }
-        }
-        return "0"; 
+    private void sendError(String messageHeader, String description) {
+        String response = "ERROR\n" +
+                "message:" + messageHeader + "\n" +
+                "\n" +
+                description + "\n" +
+                "\u0000";
+        connections.send(connectionId, response);
     }
 
-    private String createErrorFrame(String msg) { 
-        return "ERROR\nmessage:" + msg + "\n\n" + msg + "\u0000"; 
+    private void sendReceipt(String receiptId) {
+        String response = "RECEIPT\n" +
+                "receipt-id:" + receiptId + "\n" +
+                "\n" +
+                "\u0000";
+        connections.send(connectionId, response);
     }
+
     private String getUserFromBody(String body) {
-        if (body == null) {
-            return "no name";
-        }
+        if (body == null) return "no name";
+        // Simple search for "user: <name>"
         String[] lines = body.split("\n");
         for (String line : lines) {
             if (line.trim().startsWith("user:")) {
-                return line.split(":", 2)[1].trim();
+                String[] parts = line.split(":", 2);
+                if (parts.length > 1) return parts[1].trim();
             }
         }
-        return "no name";   
-}
-
-
-
-
+        return "no name";
+    }
 }

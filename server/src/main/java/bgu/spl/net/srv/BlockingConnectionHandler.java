@@ -1,14 +1,12 @@
 package bgu.spl.net.srv;
-import bgu.spl.net.api.StompMessagingProtocol;
 
 import bgu.spl.net.api.MessageEncoderDecoder;
-import bgu.spl.net.api.MessagingProtocol;
+import bgu.spl.net.api.StompMessagingProtocol;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.net.Socket;
-import java.nio.ByteBuffer;
-import java.nio.channels.SelectionKey;
+
 public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler<T> {
 
     private final StompMessagingProtocol<T> protocol;
@@ -26,7 +24,7 @@ public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler
 
     @Override
     public void run() {
-        try (Socket sock = this.sock) { //just for automatic closing
+        try (Socket sock = this.sock) { 
             int read;
 
             in = new BufferedInputStream(sock.getInputStream());
@@ -35,15 +33,20 @@ public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler
             while (!protocol.shouldTerminate() && connected && (read = in.read()) >= 0) {
                 T nextMessage = encdec.decodeNextByte((byte) read);
                 if (nextMessage != null) {
-                    protocol.process(nextMessage);
-                
+                    try {
+                        protocol.process(nextMessage);
+                    } catch (Exception e) {
+                        // THIS IS THE CRITICAL FIX: Print why the server is dying
+                        System.out.println("CRITICAL SERVER ERROR during process():");
+                        e.printStackTrace();
+                        // Optional: Send error frame to client before closing if possible
+                    }
                 }
             }
 
         } catch (IOException ex) {
             ex.printStackTrace();
         }
-
     }
 
     @Override
@@ -52,15 +55,15 @@ public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler
         sock.close();
     }
 
-@Override
-public synchronized void send(T msg) {
-    if (msg != null) {
-        try {
-            out.write(encdec.encode(msg));
-            out.flush();
-        } catch (IOException ex) {
-            ex.printStackTrace();
+    @Override
+    public synchronized void send(T msg) {
+        if (msg != null) {
+            try {
+                out.write(encdec.encode(msg));
+                out.flush();
+            } catch (IOException ex) {
+                ex.printStackTrace();
+            }
         }
     }
-}
 }

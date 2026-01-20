@@ -20,9 +20,12 @@ void parseLogin(std::string& host, short& port, std::string& username, std::stri
         int count = 0;
         while (stream >> block)
         {
-            if (count == 0) continue;
-            else if(count == 1){
+            if (count == 1){
                 size_t index = block.find(':');
+                if (index == std::string::npos) {
+                     std::cerr << "Invalid host:port format" << std::endl;
+                     break; 
+                }
                 host = block.substr(0, index);
                 std::string temp_port = block.substr(index + 1);
                 try{
@@ -30,11 +33,13 @@ void parseLogin(std::string& host, short& port, std::string& username, std::stri
                 }
                 catch(std::exception& e){
                     std::cerr << "Invalid port number" << std::endl;
-                    return;
+                    break; // Stop parsing this line if port is bad
                 }
             }
             else if(count == 2) username = block;
             else if(count == 3) password = block;
+            
+            // Increment count for EVERY word, even the first one
             count++;
         }
         if(username == "" || password == "" || host == "" || port == 0)
@@ -43,6 +48,8 @@ void parseLogin(std::string& host, short& port, std::string& username, std::stri
             break;    
     }
 }
+
+
 
 void sendEventsFromFileToServer(const std::string& filePath, ConnectionHandler& connectionHandler, const std::string& username, StompProtocol& protocol) {
     try {
@@ -102,32 +109,64 @@ bool checkfileExists(const std::string& filepath) {
 }
 
 //Thread 1 that listen to server socket
+//Thread 1 that listen to server socket
+//Thread 1 that listen to server socket
 void listen_to_socket(ConnectionHandler& connectionHandler, StompProtocol& protocol) {
     std::string command;
     while (connectionHandler.getLine(command)) {   
+        
+        // --- FIX: Trim invisible characters (\n, \r) from command ---
+        int len = command.length();
+        while (len > 0 && (command[len-1] == '\n' || command[len-1] == '\r')) {
+            command.resize(len-1);
+            len--;
+        }
+        // ------------------------------------------------------------
+
         std::string current_line;
         std::map<std::string, std::string> headers;
-        while (connectionHandler.getLine(current_line) && !current_line.empty()) {
+        while (connectionHandler.getLine(current_line)) {
+             // --- FIX: Trim invisible characters from headers ---
+            int lineLen = current_line.length();
+            while (lineLen > 0 && (current_line[lineLen-1] == '\n' || current_line[lineLen-1] == '\r')) {
+                current_line.resize(lineLen-1);
+                lineLen--;
+            }
+            // If line is empty after trimming, it's the end of headers
+            if (current_line.empty()) {
+                break; 
+            }
+            // --------------------------------------------------------
+
             size_t index = current_line.find(':');
             if (index != std::string::npos) {
                 headers[current_line.substr(0, index)] = current_line.substr(index + 1);
             }
+            current_line.clear();
         }
+
         std::string body;
         connectionHandler.getFrameAscii(body, '\0');
         
         StompFrame frame(command, headers, body);
         
-        if (command == "RECEIPT") {
+        if (command == "CONNECTED") {
+            std::cout << "Login successful" << std::endl;
+        }
+        else if (command == "RECEIPT") {
             if (protocol.disconnectOnReceipt(frame)) 
                 break;
         }
-        else if (command == "MESSAGE") 
+        else if (command == "MESSAGE") {
             protocol.saveGameUpdate(frame);
-        else if (command == "ERROR") {
-            if (protocol.disconnectOnError(frame)) 
-                break;
         }
+        else if (command == "ERROR") {
+            std::cout << "Received ERROR: " << body << std::endl;
+            protocol.disconnectOnError(frame);
+            break;
+        }
+        
+        command.clear();
     }
 }
 

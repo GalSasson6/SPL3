@@ -16,6 +16,7 @@ void parseLogin(std::string& host, short& port, std::string& username, std::stri
     std::string input;
     std::string block;
     while(std::getline(std::cin, input)){
+        std::cout << "**optional** Parsing login input" << std::endl;
         std::stringstream stream(input);
         int count = 0;
         while (stream >> block)
@@ -49,11 +50,10 @@ void parseLogin(std::string& host, short& port, std::string& username, std::stri
     }
 }
 
-
-
 void sendEventsFromFileToServer(const std::string& filePath, ConnectionHandler& connectionHandler, const std::string& username, StompProtocol& protocol) {
     try {
         names_and_events data = parseEventsFile(filePath);
+        std::cout << "**optional** Loaded events file " << filePath << " with " << data.events.size() << " events" << std::endl;
         for(char &c : data.team_a_name) c = tolower(c);
         for(char &c : data.team_b_name) c = tolower(c);
         std::string game_name = data.team_a_name + "_" + data.team_b_name;
@@ -65,13 +65,14 @@ void sendEventsFromFileToServer(const std::string& filePath, ConnectionHandler& 
         }
         
         for (const auto& event : data.events) {
+            std::cout << "**optional** Sending event " << event.get_name() << " to destination " << destination << std::endl;
             std::string body = protocol.formatOfEventBody(event, username, data.team_a_name, data.team_b_name);
             protocol.addEvent(destination, body);
 
             StompFrame stompFrame("SEND", {{"destination", destination}, {"file", filePath}}, body);
             std::string frame_string = stompFrame.toString();
 
-            if (!connectionHandler.sendLine(frame_string)) {
+            if (!connectionHandler.sendBytes(frame_string.c_str(), frame_string.length())) {
                 std::cout << "Failed to send message" << std::endl;
                 break;
             }
@@ -109,44 +110,41 @@ bool checkfileExists(const std::string& filepath) {
 }
 
 //Thread 1 that listen to server socket
-//Thread 1 that listen to server socket
-//Thread 1 that listen to server socket
-void listen_to_socket(ConnectionHandler& connectionHandler, StompProtocol& protocol) {
+// UPDATED SIGNATURE: Added username parameter
+void listen_to_socket(ConnectionHandler& connectionHandler, StompProtocol& protocol, const std::string& username) {
     std::string command;
     while (connectionHandler.getLine(command)) {   
+        std::cout << "**optional** Received frame command=" << command << std::endl;
         
-        // --- FIX: Trim invisible characters (\n, \r) from command ---
         int len = command.length();
         while (len > 0 && (command[len-1] == '\n' || command[len-1] == '\r')) {
             command.resize(len-1);
             len--;
         }
-        // ------------------------------------------------------------
 
         std::string current_line;
         std::map<std::string, std::string> headers;
         while (connectionHandler.getLine(current_line)) {
-             // --- FIX: Trim invisible characters from headers ---
             int lineLen = current_line.length();
             while (lineLen > 0 && (current_line[lineLen-1] == '\n' || current_line[lineLen-1] == '\r')) {
                 current_line.resize(lineLen-1);
                 lineLen--;
             }
-            // If line is empty after trimming, it's the end of headers
             if (current_line.empty()) {
                 break; 
             }
-            // --------------------------------------------------------
 
             size_t index = current_line.find(':');
             if (index != std::string::npos) {
                 headers[current_line.substr(0, index)] = current_line.substr(index + 1);
+                std::cout << "**optional** Parsed header " << current_line.substr(0, index) << "=" << current_line.substr(index + 1) << std::endl;
             }
             current_line.clear();
         }
 
         std::string body;
         connectionHandler.getFrameAscii(body, '\0');
+        std::cout << "**optional** Received frame body length=" << body.length() << std::endl;
         
         StompFrame frame(command, headers, body);
         
@@ -158,7 +156,12 @@ void listen_to_socket(ConnectionHandler& connectionHandler, StompProtocol& proto
                 break;
         }
         else if (command == "MESSAGE") {
-            protocol.saveGameUpdate(frame);
+            // FIX: Prevent saving duplication by ignoring messages sent by ME
+            if (body.find("user: " + username) != std::string::npos) {
+                 // Do nothing (ignore self-message)
+            } else {
+                 protocol.saveGameUpdate(frame);
+            }
         }
         else if (command == "ERROR") {
             std::cout << "Received ERROR: " << body << std::endl;
@@ -174,6 +177,7 @@ void listen_to_socket(ConnectionHandler& connectionHandler, StompProtocol& proto
 void listen_to_keyboard(ConnectionHandler& connectionHandler, int& receipt_counter, const std::string& username, StompProtocol& protocol) {
     std::string input;
     while (std::getline(std::cin, input)) {
+        std::cout << "**optional** User input received: " << input << std::endl;
         std::stringstream stream(input);
         std::vector<std::string> blocks;
         std::string block;
@@ -214,11 +218,12 @@ void listen_to_keyboard(ConnectionHandler& connectionHandler, int& receipt_count
             continue;
         }            
         else{
-            std::cerr << "Invalid command" << std::endl;
+            std::cout << "Invalid command" << std::endl;
             continue;
         }
         
         receipt_counter++;
+        std::cout << "**optional** Preparing command=" << command << " receipt=" << receipt_counter << std::endl;
                     
         if (command == "SUBSCRIBE") {
             if (!protocol.subscribeToGame(command, destination, receipt_counter, stompFrame)) 
@@ -236,7 +241,8 @@ void listen_to_keyboard(ConnectionHandler& connectionHandler, int& receipt_count
             stompFrame = StompFrame(command, {{"receipt", std::to_string(receipt_counter)}}, "");
         
         std::string frame_string = stompFrame.toString();
-        if (!connectionHandler.sendLine(frame_string)) {
+        
+        if (!connectionHandler.sendBytes(frame_string.c_str(), frame_string.length())) {
             std::cout << "Failed to send message" << std::endl;
             break;
         }
@@ -246,7 +252,6 @@ void listen_to_keyboard(ConnectionHandler& connectionHandler, int& receipt_count
 }
 
 int main(int argc, char *argv[]) {
-    // TODO: implement the STOMP client
     std::string host;
     short port(0);    
     std::string username;
@@ -257,6 +262,7 @@ int main(int argc, char *argv[]) {
     StompProtocol protocol;
 
     parseLogin(host, port, username, password);
+    std::cout << "**optional** Login parsed host=" << host << " port=" << port << " username=" << username << std::endl;
 
     std::map<std::string, std::string> headers = {
         {"accept-version", "1.2"},
@@ -276,9 +282,12 @@ int main(int argc, char *argv[]) {
         return -1;
     }
 
-    connectionHandler.sendLine(message_to_server);
+    std::cout << "**optional** Sending CONNECT frame" << std::endl;
+    
+    connectionHandler.sendBytes(message_to_server.c_str(), message_to_server.length());
 
-    std::thread worker_listen_to_socket(listen_to_socket, std::ref(connectionHandler), std::ref(protocol));
+    // UPDATED THREAD CREATION: Added 'username' as the last argument
+    std::thread worker_listen_to_socket(listen_to_socket, std::ref(connectionHandler), std::ref(protocol), username);
     listen_to_keyboard(connectionHandler, receipt_counter, username, protocol);
 
     worker_listen_to_socket.join();

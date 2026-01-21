@@ -64,6 +64,7 @@ public class Reactor<T> implements Server<T> {
                     if (!key.isValid()) {
                         continue;
                     } else if (key.isAcceptable()) {
+                        System.out.println("**optional** Reactor accepting new connection");
                         handleAccept(serverSock, selector);
                     } else {
                         handleReadWrite(key);
@@ -99,6 +100,7 @@ public class Reactor<T> implements Server<T> {
         clientChan.configureBlocking(false);
         
         int connectionId = connectionIdCounter++;
+        System.out.println("**optional** Reactor accepted connection id=" + connectionId);
         StompMessagingProtocol <T> protocol = protocolFactory.get();
         if (protocol instanceof StompMessagingProtocol) {
              ((StompMessagingProtocol<T>) protocol).start(connectionId, connections);
@@ -123,6 +125,7 @@ public class Reactor<T> implements Server<T> {
         NonBlockingConnectionHandler<T> handler = (NonBlockingConnectionHandler<T>) key.attachment();
 
         if (key.isReadable()) {
+            System.out.println("**optional** Reactor handling readable key");
             Runnable task = handler.continueRead();
             if (task != null) {
                 pool.submit(handler, task);
@@ -130,12 +133,14 @@ public class Reactor<T> implements Server<T> {
         }
 
         if (key.isValid() && key.isWritable()) {
+            System.out.println("**optional** Reactor handling writable key");
             handler.continueWrite();
         }
     }
 
     private void runSelectionThreadTasks() {
         while (!selectorTasks.isEmpty()) {
+            System.out.println("**optional** Reactor running selector task");
             selectorTasks.remove().run();
         }
     }

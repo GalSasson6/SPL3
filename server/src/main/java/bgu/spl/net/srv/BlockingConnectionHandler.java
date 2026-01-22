@@ -36,10 +36,8 @@ public class BlockingConnectionHandler<T> implements Runnable, ConnectionHandler
                     try {
                         protocol.process(nextMessage);
                     } catch (Exception e) {
-                        // THIS IS THE CRITICAL FIX: Print why the server is dying
                         System.out.println("CRITICAL SERVER ERROR during process():");
                         e.printStackTrace();
-                        // Optional: Send error frame to client before closing if possible
                     }
                 }
             }

@@ -64,12 +64,10 @@ bool ConnectionHandler::sendBytes(const char bytes[], int bytesToWrite) {
 }
 
 bool ConnectionHandler::getLine(std::string &line) {
-	std::cout << "**optional** Reading line from server" << std::endl;
 	return getFrameAscii(line, '\n');
 }
 
 bool ConnectionHandler::sendLine(std::string &line) {
-	std::cout << "**optional** Sending line to server" << std::endl;
 	return sendFrameAscii(line, '\n');
 }
 
@@ -90,21 +88,18 @@ bool ConnectionHandler::getFrameAscii(std::string &frame, char delimiter) {
 		std::cerr << "recv failed2 (Error: " << e.what() << ')' << std::endl;
 		return false;
 	}
-	std::cout << "**optional** Received frame length=" << frame.length() << std::endl;
 	return true;
 }
 
 bool ConnectionHandler::sendFrameAscii(const std::string &frame, char delimiter) {
 	bool result = sendBytes(frame.c_str(), frame.length());
 	if (!result) return false;
-	std::cout << "**optional** Sent frame length=" << frame.length() << std::endl;
 	return sendBytes(&delimiter, 1);
 }
 
 // Close down the connection properly.
 void ConnectionHandler::close() {
 	try {
-		std::cout << "**optional** Closing client socket" << std::endl;
 		socket_.close();
 	} catch (...) {
 		std::cout << "closing failed: connection already closed" << std::endl;

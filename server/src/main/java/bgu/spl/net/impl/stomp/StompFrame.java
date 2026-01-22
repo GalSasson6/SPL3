@@ -13,13 +13,11 @@ public class StompFrame {
     public String getBody() { return body; }
 
     public static StompFrame parse(String message) {
-        System.out.println("**optional** Parsing STOMP frame");
         StompFrame frame = new StompFrame();
         String[] lines = message.split("\n"); 
         
         if (lines.length > 0) {
             frame.command = lines[0].trim(); 
-            System.out.println("**optional** Parsed command=" + frame.command);
         }
         int i=1; 
 
@@ -27,7 +25,6 @@ public class StompFrame {
             String[] headerParts = lines[i].split(":",2); // so when writing ip it wont do problems 
             if (headerParts.length == 2) {
                 frame.headers.put(headerParts[0], headerParts[1]);
-                System.out.println("**optional** Parsed header " + headerParts[0] + "=" + headerParts[1]);
             }
             i++;
         }
@@ -49,7 +46,6 @@ public class StompFrame {
     }
 
     frame.body = rawBody;
-        System.out.println("**optional** Parsed body length=" + rawBody.length());
         return frame;
     }
 }

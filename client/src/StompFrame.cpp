@@ -15,7 +15,6 @@ std::string StompFrame::getBody() const { return body; }
 
 StompFrame StompFrame::parse(const std::string &frame_as_string)
 {
-    std::cout << "**optional** Parsing STOMP frame string" << std::endl;
     std::stringstream stream(frame_as_string);
     std::string current_line;
 
@@ -23,7 +22,6 @@ StompFrame StompFrame::parse(const std::string &frame_as_string)
     std::string command = current_line;
     if (!command.empty() && command.back() == '\r')
         command.pop_back();
-    std::cout << "**optional** Parsed command=" << command << std::endl;
 
     std::map<std::string, std::string> headers;
 
@@ -43,13 +41,11 @@ StompFrame StompFrame::parse(const std::string &frame_as_string)
             std::string key = current_line.substr(0, index);
             std::string value = current_line.substr(index + 1);
             headers[key] = value;
-            std::cout << "**optional** Parsed header " << key << "=" << value << std::endl;
         }
     }
 
     std::string body;
     std::getline(stream, body, '\0');
-    std::cout << "**optional** Parsed body length=" << body.length() << std::endl;
 
     return StompFrame(command, headers, body);
 }
@@ -62,6 +58,5 @@ std::string StompFrame::toString() const
         frame += header.first + ":" + header.second + "\n";
     }
     frame += "\n" + body + '\0';
-    std::cout << "**optional** Serialized frame command=" << command << " length=" << frame.length() << std::endl;
     return frame;
 }
